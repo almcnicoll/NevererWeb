@@ -81,7 +81,7 @@ feasibility.run = function () {
         $("#feasibility-toggle").attr("title", "Clue checking will start when the dictionary sync completes");
         return;
     }
-    $("#feasibility-toggle").attr("title", "Highlight clues that can't be filled");
+    feasibility.syncControls(); // replaces any "waiting for sync" tooltip with the on/off one
     feasibility.post("grid");
 };
 
@@ -130,14 +130,18 @@ feasibility.apply = function (result) {
         .removeClass(FEAS_CLASSES)
         .each(function () {
             for (const side of FEAS_SIDES) this.style.removeProperty("--edge-" + side);
-        });
+        })
+        .removeAttr("title");
     $("#clue-list .clue-row").removeClass(FEAS_CLASSES).removeAttr("title");
     if (!result) return;
 
     const edges = {}; // "x,y" -> {side: marker}
+    const notes = {}; // "x,y" -> tooltip lines, one per flagged clue through that square
     for (const [id, info] of Object.entries(result.slots)) {
         const c = feasibility.clues[id];
         if (!info.marker || !c) continue;
+        const row = $("#clue-list .clue-row[data-placed-clue-id='" + id + "']");
+        const label = (row.find(".clue-number").first().text().trim() + " " + c.orientation).trim();
         const cells = feasibility.cells(c.x, c.y, c.orientation, c.length);
         const [along, ends] = c.orientation === "across" ? [["top", "bottom"], ["left", "right"]] : [["left", "right"], ["top", "bottom"]];
         cells.forEach(([x, y], i) => {
@@ -147,16 +151,16 @@ feasibility.apply = function (result) {
                 if (!e[side] || FEAS_RANK[info.marker] > FEAS_RANK[e[side]]) e[side] = info.marker;
             }
             $("#square-" + y + "-" + x).addClass(info.marker);
+            (notes[x + "," + y] = notes[x + "," + y] || []).push(label + ": " + feasibility.describe(info));
         });
-        $("#clue-list .clue-row[data-placed-clue-id='" + id + "']")
-            .addClass(info.marker)
-            .attr("title", feasibility.describe(info));
+        row.addClass(info.marker).attr("title", feasibility.describe(info));
     }
     for (const [k, e] of Object.entries(edges)) {
         const [x, y] = k.split(",");
         const el = document.getElementById("square-" + y + "-" + x);
         if (!el) continue;
         for (const [side, marker] of Object.entries(e)) el.style.setProperty("--edge-" + side, "var(--feasibility-" + marker + ")");
+        el.title = notes[k].join("\n");
     }
 };
 
@@ -197,7 +201,16 @@ feasibility.saveSetting = function (name, value) {
 /** Reflects the settings in the toolbar button and the suggestions switches */
 feasibility.syncControls = function () {
     const on = feasibility.enabled();
-    $("#feasibility-toggle").toggleClass("active", on).attr("aria-pressed", on ? "true" : "false");
+    // Filled vs outline (and a different icon), not just .active, which is a barely-darker grey on btn-secondary
+    $("#feasibility-toggle")
+        .toggleClass("btn-secondary", on)
+        .toggleClass("btn-outline-secondary", !on)
+        .attr("aria-pressed", on ? "true" : "false")
+        .attr("title", on ? "Highlighting clues that can't be filled (click to turn off)" : "Highlight clues that can't be filled (off)")
+        .find(".bi")
+        .toggleClass("bi-shield-fill-exclamation", on)
+        .toggleClass("bi-shield-slash", !on)
+        .removeClass("bi-shield-exclamation");
     $(".feasibility-only").toggleClass("d-none", !on);
     $(".limit-suggestions-toggle").prop("checked", !!userSettings.feasibility_limit_suggestions);
 };

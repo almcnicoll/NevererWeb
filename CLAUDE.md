@@ -183,6 +183,19 @@ Every issue tracked below is now closed on GitHub (with a comment referencing th
 
 ---
 
+## Deploy
+
+Production is https://neverer.uk, hosted on Plesk, which deploys from the `main` branch. **After pushing `main` to `origin`:**
+
+1. **Trigger the Plesk git webhook** so the server pulls the new `main`. The URL is in `CLAUDE.local.md`; it is not committed, because the repo is public and the URL lets anyone trigger a deploy. If `CLAUDE.local.md` is missing, ask the owner for the URL.
+   - **Check first whether it's already live.** In Dec 2026 a push to `main` was live before the webhook was called, so GitHub probably calls it on push. Fetch a file changed in the push from https://neverer.uk and compare.
+   - **Always skip TLS verification for this webhook** (`curl -k -X POST "<url>"`). The shared host's certificate doesn't match its hostname; the owner has confirmed the server is fine and this is standard for the setup. **Success is HTTP 204**; anything else means the deploy wasn't triggered.
+2. **Run database migrations:** request https://neverer.uk/update.php and check that its output ends with "Upgrade complete" or "Your database is up-to-date". It applies any new `/* VERSION N */` blocks from `sql/db-updates.sql`. If it reports an error, stop and tell the owner: the database may be part-migrated.
+
+Do this only after the owner has asked for `main` to be pushed or deployed; it changes the live site.
+
+---
+
 ## Coding Conventions
 
 - PHP namespaces match directory structure under `class/` (e.g. `Crosswords\PlacedClue`)

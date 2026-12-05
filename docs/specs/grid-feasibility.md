@@ -126,6 +126,7 @@ td.crossword-grid-square {
 - Where two flagged slots claim the same edge of a square, precedence is **red > amber > blue**.
 - Classes `impossible`, `borderline-impossible` and `not-in-dictionary` are added to the slot's grid squares and to its clue-list row. The row shows a coloured left bar.
 - The clue-list row gets a tooltip, e.g. "No dictionary words fit", "Only 2 words fit (3 crossings still open): KAPOK, KAYAK", or "Not in your dictionaries — check the spelling or add it to a dictionary".
+- Each outlined grid square gets the same explanation, one line per flagged clue through it, labelled with the clue (e.g. "1 across: …" / "6 down: …").
 - When the feature is off, every marker is cleared.
 - Print styles (`css/print.css`) suppress the markers.
 
