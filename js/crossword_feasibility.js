@@ -52,10 +52,13 @@ feasibility.buildSlots = function (excludeId = null) {
     return slots;
 };
 
+feasibility.latest = {}; // purpose -> newest request id
 feasibility.post = function (purpose, excludeId = null) {
+    feasibility.latest[purpose] = ++feasibility.requestId;
+    setBackgroundTask("feasibility-" + purpose, true);
     dictionary.worker.postMessage({
         type: "checkFeasibility",
-        requestId: ++feasibility.requestId,
+        requestId: feasibility.requestId,
         purpose,
         slots: feasibility.buildSlots(excludeId),
         multiplier: parseFloat(userSettings.feasibility_borderline_multiplier),
@@ -91,6 +94,12 @@ feasibility.requestSuggestions = function (excludeId) {
 dictionary.onEntriesSynced = () => feasibility.schedule();
 
 dictionary.onFeasibilityResults = function (msg) {
+    if (msg.requestId !== feasibility.latest[msg.purpose]) return; // a newer run is on its way
+    setBackgroundTask("feasibility-" + msg.purpose, false);
+    if (msg.error) {
+        console.warn("Feasibility check failed: " + msg.error);
+        return;
+    }
     if (msg.purpose === "grid") {
         feasibility.result = msg;
         feasibility.apply(msg);

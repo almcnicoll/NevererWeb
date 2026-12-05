@@ -20,6 +20,10 @@ dictionary.worker = new Worker(dictionary.worker_path);
 dictionary.entries_sync_complete = false;
 /** @type {boolean} Tracks whether the dictionary-clue sync has completed */
 dictionary.clues_sync_complete = false;
+/** Newest pattern-lookup id per destination (see lookupWordsByPattern) */
+dictionary.latestLookup = {};
+dictionary.lookupCounter = 0;
+dictionary.isStaleLookup = (msg) => msg.lookupId !== undefined && msg.lookupId !== dictionary.latestLookup[msg.destination];
 // #endregion
 
 // #region INIT
@@ -204,12 +208,15 @@ dictionary.lookupWordsByRegex = function (regex, length, destination, format) {
  * @returns void
  */
 dictionary.lookupWordsByPattern = function (pattern, length, destination, format) {
+    // Only the newest lookup for a destination may fill it: an older, slower one would show the wrong words
+    dictionary.latestLookup[destination] = ++dictionary.lookupCounter;
     dictionary.worker.postMessage({
         type: "lookupByPattern",
         pattern: pattern.toUpperCase(),
         length: length,
         destination: destination,
         format: format,
+        lookupId: dictionary.lookupCounter,
     });
     // dict_Worker.js returns message "regexResults" when complete
 };
@@ -231,9 +238,11 @@ dictionary.worker.onmessage = function (e) {
             dictionary.launchFetch(msg);
             break;
         case "regexResults":
+            if (dictionary.isStaleLookup(msg)) break;
             dictionary.populateSuggestedWords(msg.results, msg.totalMatches, msg.destination, msg.format);
             break;
         case "tomeClueResults":
+            if (dictionary.isStaleLookup(msg)) break;
             dictionary.populateSuggestedClues(msg.results);
             break;
         case "syncIncompleteEntries":

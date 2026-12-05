@@ -176,6 +176,20 @@ function handleAjaxReturn(arg1, textStatus, arg3) {
 }
 
 /**
+ * Adds (or removes) a background task that isn't an ajax call - e.g. a web-worker job - to the #ajaxCue indicator
+ * @param {string} key a name for the task (one indicator slot per key)
+ * @param {boolean} running whether the task is now running
+ */
+function setBackgroundTask(key, running) {
+    if (running) {
+        ajaxCalls[key] = { aId: key };
+    } else {
+        delete ajaxCalls[key];
+    }
+    $("#ajaxCount").css("width", Object.keys(ajaxCalls).length * 20);
+}
+
+/**
  * Handles ajax errors, displaying them to the user
  * @param {string} json the error(s) to display, as JSON
  */

@@ -24,6 +24,8 @@ if ($root_pos !== false) {
             //LoggedError::log(LoggedError::TYPE_DEBUG, 0, __FILE__, __LINE__, "Serving {$_SERVER['REQUEST_URI']} from {$redirect}");
             $relative_path = substr($_SERVER['REQUEST_URI'], $root_pos + strlen($root_marker) + 1);
             $file = @file_get_contents($relative_path);
+            // Browsers refuse to run worker importScripts() (and strict-MIME scripts) served as text/html
+            header('Content-Type: '.['js' => 'text/javascript', 'css' => 'text/css', 'map' => 'application/json'][$extension]);
             die($file);
             break;
         default:

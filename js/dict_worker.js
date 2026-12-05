@@ -157,7 +157,10 @@ self.onmessage = function (e) {
             });
             break;
         case "lookupByPattern":
-            ({ pattern = "", destination, format, length, offset = 0, limit = Infinity } = msg);
+        {
+            // Block-scoped, not the shared module variables: lookups overlap, and a slow one must
+            // still report its own destination (and lookupId, so the page can drop stale results)
+            const { pattern = "", destination, format, length, offset = 0, limit = Infinity, lookupId } = msg;
 
             getAllMatchingEntriesByPattern(pattern, length, offset, limit).then((matches) => {
                 self.postMessage({
@@ -167,15 +170,19 @@ self.onmessage = function (e) {
                     limit: limit,
                     destination: destination,
                     format: format,
+                    lookupId: lookupId,
                 });
                 getAllMatchingTomeClues(matches).then((tomeClues) => {
                     self.postMessage({
                         type: "tomeClueResults",
                         results: tomeClues,
+                        destination: destination,
+                        lookupId: lookupId,
                     });
                 });
             });
             break;
+        }
         case "abortAnagrams":
             // Supersede whatever's running (or about to run) without starting a new search.
             latestAnagramRequestId++;
@@ -555,18 +562,11 @@ async function getAllMatchingTomeClues(matches) {
     // Deduplicate words
     const unique = [...new Set(wanted)];
 
-    // Query all words in parallel
-    const results = await Promise.all(
-        unique.map((w) =>
-            db.clues
-                .where("word")
-                .equalsIgnoreCase(w) // Dexie helper: case-insensitive match
-                .toArray()
-        )
-    );
-
-    // Flatten output
-    return results.flat();
+    // One pass over the (small) clues table: a query per word meant ~40,000 parallel
+    // case-insensitive queries for a blank 9-letter pattern, which stalled the whole worker
+    const wantedSet = new Set(unique);
+    const allClues = await db.clues.toArray();
+    return allClues.filter((c) => wantedSet.has(c.word?.toLowerCase()));
 }
 
 /**
@@ -789,11 +789,16 @@ async function getFeasibilityWords(length) {
 
 async function checkFeasibility({ requestId, purpose, slots, multiplier }) {
     latestFeasibilityRequest[purpose] = requestId;
-    const lexicon = new Map();
-    for (const length of new Set(slots.map((s) => s.squares.length))) {
-        lexicon.set(length, await getFeasibilityWords(length));
+    try {
+        const lexicon = new Map();
+        for (const length of new Set(slots.map((s) => s.squares.length))) {
+            lexicon.set(length, await getFeasibilityWords(length));
+        }
+        if (latestFeasibilityRequest[purpose] !== requestId) return; // superseded while loading words
+        self.postMessage({ type: "feasibilityResults", requestId, purpose, ...propagate(slots, lexicon, multiplier) });
+    } catch (e) {
+        // Always answer, so the page's busy indicator can't get stuck
+        self.postMessage({ type: "feasibilityResults", requestId, purpose, error: String(e) });
     }
-    if (latestFeasibilityRequest[purpose] !== requestId) return; // superseded while loading words
-    self.postMessage({ type: "feasibilityResults", requestId, purpose, ...propagate(slots, lexicon, multiplier) });
 }
 // #endregion

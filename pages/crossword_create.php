@@ -39,7 +39,6 @@
 
     $template_counts = Template::countUserCrosswordsByChecksum($user->id);
 ?>
-<script type="text/javascript" src="~ROOT/js/crossword_create.js"></script>
 
 <!-- MAIN PAGE -->
 <h2>Create a crossword</h2>
