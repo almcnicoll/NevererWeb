@@ -212,6 +212,8 @@ Do this only after the owner has asked for `main` to be pushed or deployed; it c
 
 - Always check `sql/db-updates.sql` before modifying DB schema — append new versioned `/* VERSION N */` blocks, never edit old ones
 - When saving `TomeClue`, always use `$tc->save(true)` to handle duplicates gracefully
+- The clue forms' "Save word" / "Save clue" boxes (`save-tome-entry` / `save-tome-clue`) go through `save_to_dictionary()` in `ajax/placed_clue.php`. "Save word" adds a complete answer to the user's default dictionary as a `TomeEntry` (`TomeEntry::addIfMissing`); "Save clue" adds a `TomeClue` if clue text was entered. Ticking "Save clue" ticks "Save word"; "Save word" is disabled (and so not posted) while the answer is already in the default dictionary, checked in the browser cache via `dictionary.isInTome`. The response's `dictionary_additions` is pushed straight into the browser's IndexedDB cache (`dictionary.addToLocalDictionary`), so the word counts before the next sync
+- Don't hydrate `TomeEntry` rows with `find()`/`findFirst()` in code paths that output JSON. The table's `a`–`z` letter-count columns aren't declared properties, so PHP 8.2+ prints deprecation warnings that would corrupt the response. Use a plain PDO query
 - `place_number` is auto-managed by `setClueNumbers()` — do not set it manually
 - The `expose()` method is used for all AJAX JSON output — be careful adding properties to model classes as they will be exposed
 - The solve page (`crossword_solve.php`) intentionally has no symmetry warning UI — do not add it there

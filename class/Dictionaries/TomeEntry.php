@@ -40,6 +40,35 @@ namespace Dictionaries {
         }
 
         /**
+         * Adds a word or phrase to a tome unless it's already there (case-insensitive match on the word)
+         * @return ?array the new row as the dictionary sync sends it (letter counts a-z included, numbers as ints),
+         *                or null if the word was already present or has no letters
+         */
+        public static function addIfMissing(int $tomeId, string $word) : ?array {
+            $word = strtoupper(trim($word));
+            $bare = strtoupper(\Crosswords\Clue::stripToAnswerLetters($word));
+            if ($bare === '') { return null; }
+            // A plain count, not findFirst(): hydrating a row would create undeclared a-z properties (PHP 8.2+ deprecation output)
+            $exists = \Basic\db::getPDO()->prepare("SELECT COUNT(*) FROM `tome_entries` WHERE `tome_id` = ? AND `word` = ?");
+            $exists->execute([$tomeId, $word]);
+            if ($exists->fetchColumn() > 0) { return null; }
+            $entry = new TomeEntry();
+            $entry->tome_id = $tomeId;
+            $entry->word = $word;
+            $entry->bare_letters = $bare;
+            $entry->length = strlen($bare);
+            $entry->flagForLetterCountUpdate();
+            $entry->save(); // also fills in the letter counts
+            $stmt = \Basic\db::getPDO()->prepare("SELECT * FROM `tome_entries` WHERE `id` = ?");
+            $stmt->execute([$entry->id]);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            foreach ($row as $k => $v) {
+                if ($v !== null && !in_array($k, ['word','bare_letters','created','modified'])) { $row[$k] = (int)$v; }
+            }
+            return $row;
+        }
+
+        /**
          * Saves the entry the usual way, then updates the table's letter counts if needed
          */
         public function save($onDuplicateKeyUpdate = false) : ?int {

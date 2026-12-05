@@ -271,6 +271,26 @@ dictionary.lookupWordsByRegex = function (regex, length, destination, format) {
  * @param {string} format - What form to post the results (currently only table-row or text)
  * @returns void
  */
+/**
+ * Puts newly-saved dictionary rows into the local cache, so they count straight away
+ * @param {{entries: Array<Object>, clues: Array<Object>}} additions rows as the server sync would send them
+ */
+dictionary.addToLocalDictionary = function (additions) {
+    dictionary.worker.postMessage({ type: "addToLocalDictionary", entries: additions.entries, clues: additions.clues });
+};
+
+/** Asks whether word is already in a tome; callback(found) gets only the newest answer per key */
+dictionary.isInTomeCallbacks = {};
+dictionary.isInTomeLatest = {};
+dictionary.isInTome = function (tomeId, word, key, callback) {
+    const requestId = ++dictionary.lookupCounter;
+    dictionary.isInTomeLatest[key] = requestId;
+    dictionary.isInTomeCallbacks[requestId] = (found) => {
+        if (dictionary.isInTomeLatest[key] === requestId) callback(found);
+    };
+    dictionary.worker.postMessage({ type: "isInTome", tomeId, word, requestId });
+};
+
 dictionary.lookupWordsByPattern = function (pattern, length, destination, format) {
     // Only the newest lookup for a destination may fill it: an older, slower one would show the wrong words
     dictionary.latestLookup[destination] = ++dictionary.lookupCounter;
@@ -356,6 +376,10 @@ dictionary.worker.onmessage = function (e) {
             break;
         case "feasibilityResults":
             dictionary.onFeasibilityResults?.(msg);
+            break;
+        case "isInTomeResult":
+            dictionary.isInTomeCallbacks[msg.requestId]?.(msg.found);
+            delete dictionary.isInTomeCallbacks[msg.requestId];
             break;
         default:
             console.log("Unexpected message " + msg.type + " sent to dict_master.js");

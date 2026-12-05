@@ -45,6 +45,8 @@
 
 <!-- MODALS -->
 <?php
+    $save_tome_entry = $_SESSION['save-tome-entry'] ?? false;
+    $save_tome_entry_checked = $save_tome_entry ? "checked" : "unchecked";
     $save_tome_clue = $_SESSION['save-tome-clue'] ?? false;
     $cryptic_clue = $_SESSION['cryptic-clue'] ?? true;
     $save_tome_clue_checked = $save_tome_clue ? "checked" : "unchecked";
@@ -60,7 +62,10 @@
     $form_new_clue->addField('pattern')->setLabel('')->setType('hidden');
     $form_new_clue->addField('clue')->setLabel('Clue')->setDivClass('mb-3')->setClass('border-secondary'); /*->setHelp("The clue text")*/
     $form_new_clue->addField('explanation')->setLabel('Explanation')->setClass('border-secondary'); /*->setHelp("An explanation of the working of the clue (optional, will not show on crossword output)")*/
-    $form_new_clue_save_tome_clue = $form_new_clue->addField('save-tome-clue')->setLabel('Save Clue text to dictionary?')->setClass('border-secondary')->setType('checkbox')->setValue("on")
+    $form_new_clue->addField('save-tome-entry')->setLabel('Save word to dictionary?')->setClass('border-secondary save-tome-entry')->setType('checkbox')->setValue("on")
+                    ->setAdditionalAttributes([$save_tome_entry_checked=>$save_tome_entry_checked,$save_tome_clue_disabled=>$save_tome_clue_disabled])
+                    ->setAfterHtml("<p class='text-muted small d-none already-in-dictionary'>Already in your default dictionary.</p>");
+    $form_new_clue_save_tome_clue = $form_new_clue->addField('save-tome-clue')->setLabel('Save clue to dictionary?')->setClass('border-secondary save-tome-clue')->setType('checkbox')->setValue("on")
                     ->setAdditionalAttributes([$save_tome_clue_checked=>$save_tome_clue_checked,$save_tome_clue_disabled=>$save_tome_clue_disabled]); /*->setHelp("Whether to save the clue text in your default dictionary for future use")*/
     if (!$tome_clue_saveable) {
         $form_new_clue_save_tome_clue->setAfterHtml("<p class='text-muted small'>You don't have a default dictionary set. <a href='{$config['root_path']}/dictionary/create'>Create a dictionary</a> to enable this option.</p>");
@@ -90,7 +95,10 @@
     $form_edit_clue->addField('pattern')->setLabel('')->setType('hidden');
     $form_edit_clue->addField('clue')->setLabel('Clue')->setDivClass('mb-3')->setClass('border-secondary'); /*->setHelp("The clue text")*/
     $form_edit_clue->addField('explanation')->setLabel('Explanation')->setClass('border-secondary'); /*->setHelp("An explanation of the working of the clue (optional, will not show on crossword output)")*/
-    $form_edit_clue_save_tome_clue = $form_edit_clue->addField('save-tome-clue')->setLabel('Save Clue text to dictionary?')->setClass('border-secondary')->setType('checkbox')->setValue("on")
+    $form_edit_clue->addField('save-tome-entry')->setLabel('Save word to dictionary?')->setClass('border-secondary save-tome-entry')->setType('checkbox')->setValue("on")
+                    ->setAdditionalAttributes([$save_tome_entry_checked=>$save_tome_entry_checked,$save_tome_clue_disabled=>$save_tome_clue_disabled])
+                    ->setAfterHtml("<p class='text-muted small d-none already-in-dictionary'>Already in your default dictionary.</p>");
+    $form_edit_clue_save_tome_clue = $form_edit_clue->addField('save-tome-clue')->setLabel('Save clue to dictionary?')->setClass('border-secondary save-tome-clue')->setType('checkbox')->setValue("on")
                     ->setAdditionalAttributes([$save_tome_clue_checked=>$save_tome_clue_checked,$save_tome_clue_disabled=>$save_tome_clue_disabled]); /*->setHelp("Whether to save the clue text in your default dictionary for future use")*/
     if (!$tome_clue_saveable) {
         $form_edit_clue_save_tome_clue->setAfterHtml("<p class='text-muted small'>You don't have a default dictionary set. <a href='{$config['root_path']}/dictionary/create'>Create a dictionary</a> to enable this option.</p>");
@@ -150,6 +158,7 @@
         'root_path' => $config['root_path'],
         'crossword_id' => $crossword->id,
         'currentUser' => $user->id,
+        'defaultDictionary' => $user->default_dictionary,
         'userSettings' => UserSetting::getAllFor($user->id),
     ]);
 ?>

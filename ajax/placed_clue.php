@@ -1,7 +1,7 @@
 <?php
 use Logging\LoggedError;
 use Crosswords\Clue, Crosswords\Crossword, Crosswords\PlacedClue;
-use Dictionaries\TomeClue;
+use Dictionaries\TomeClue, Dictionaries\TomeEntry, Dictionaries\Tome;
 
 function throw_error($errors) {
     $retval = ['errors' => $errors];
@@ -14,6 +14,35 @@ function throw_error($errors) {
         @LoggedError::log('ajaxError',0,__FILE__,__LINE__,$errors);
     }
     die(json_encode($retval));
+}
+/**
+ * The clue form's "save word" / "save clue" boxes: adds a complete answer to the user's default dictionary
+ * (unless it's already there) and/or the clue text, if any was entered
+ * @return array {entries: [], clues: []} what was added, so the page can update its local word cache straight away
+ */
+function save_to_dictionary($user, Clue $clue) : array {
+    $added = ['entries' => [], 'clues' => []];
+    $save_entry = !empty($_POST['save-tome-entry']);
+    $save_clue = !empty($_POST['save-tome-clue']);
+    if ((!$save_entry && !$save_clue) || strpos($clue->answer, '?') !== false || $user->default_dictionary === null) { return $added; }
+    $tome = Tome::getById($user->default_dictionary);
+    if ($tome === null || !$tome->isWriteableBy($user->id)) { return $added; }
+    if ($save_entry) {
+        $entry = TomeEntry::addIfMissing($tome->id, $clue->answer);
+        if ($entry !== null) { $added['entries'][] = $entry; }
+    }
+    if ($save_clue && strlen(trim($clue->question ?? '')) > 0) {
+        $tc = new TomeClue();
+        $tc->tome_id = $tome->id;
+        $tc->user_id = $user->id;
+        $tc->word = $clue->answer;
+        $tc->question = $clue->question;
+        $tc->explanation = $clue->explanation ?? '';
+        $tc->cryptic = !empty($_POST['cryptic-clue']);
+        $tc->save(true);
+        $added['clues'][] = $tc->expose();
+    }
+    return $added;
 }
 function populate_from_request($varnames) {
     foreach ($varnames as $varname) {
@@ -199,21 +228,10 @@ switch ($action) {
         $c->question = $_POST['clue'];
         $c->explanation = $_POST['explanation'];
         $pc->save();
-        // Only save clues if answer is complete AND clue text is populated
-        $valid_saveable_tomeclue = (strpos($_POST['answer'],'?')===false) && (strlen(trim($_POST['clue']))>0);
-        // including TomeClue if appropriate
-        if ($_POST['save-tome-clue'] && $valid_saveable_tomeclue) {
-            $tc = new TomeClue();
-            $tc->tome_id = $user->default_dictionary;
-            $tc->user_id = $user->id;
-            $tc->word = $c->answer;
-            $tc->question = $c->question;
-            $tc->explanation = $c->explanation;
-            $tc->cryptic = (bool)$_POST['cryptic-clue'];
-            $tc->save(true);
-        }
-        $_SESSION['save-tome-clue'] = (bool)$_POST['save-tome-clue'];
-        $_SESSION['cryptic-clue'] = (bool)$_POST['cryptic-clue'];
+        $dictionary_additions = save_to_dictionary($user, $c);
+        $_SESSION['save-tome-entry'] = !empty($_POST['save-tome-entry']);
+        $_SESSION['save-tome-clue'] = !empty($_POST['save-tome-clue']);
+        $_SESSION['cryptic-clue'] = !empty($_POST['cryptic-clue']);
 
         // Work out if we need to create other new clues for symmetry
         $additionalClues = $crossword->getNewSymmetryClues($pc);
@@ -223,7 +241,9 @@ switch ($action) {
             $apc->save(); 
         }
         
-        die(json_encode($pc));
+        $out = json_decode(json_encode($pc), true) ?? [];
+        $out['dictionary_additions'] = $dictionary_additions;
+        die(json_encode($out));
     case 'update':
         // Called as /ajax/placed_clue/*/update/[id]
         $id = array_shift($params);
@@ -254,21 +274,10 @@ switch ($action) {
         $clue->question = $_POST['clue'];
         $clue->explanation = $_POST['explanation'];
         $placedClue->save();
-        // Only save clues if answer is complete AND clue text is populated
-        $valid_saveable_tomeclue = (strpos($_POST['answer'],'?')===false) && (strlen(trim($_POST['clue']))>0);
-        // including TomeClue if appropriate
-        if ($_POST['save-tome-clue'] && $valid_saveable_tomeclue) {
-            $tc = new TomeClue();
-            $tc->tome_id = $user->default_dictionary;
-            $tc->user_id = $user->id;
-            $tc->word = $clue->answer;
-            $tc->question = $clue->question;
-            $tc->explanation = $clue->explanation;
-            $tc->cryptic = (bool)$_POST['cryptic-clue'];
-            $tc->save(true);
-        }
-        $_SESSION['save-tome-clue'] = (bool)$_POST['save-tome-clue'];
-        $_SESSION['cryptic-clue'] = (bool)$_POST['cryptic-clue'];
+        $dictionary_additions = save_to_dictionary($user, $clue);
+        $_SESSION['save-tome-entry'] = !empty($_POST['save-tome-entry']);
+        $_SESSION['save-tome-clue'] = !empty($_POST['save-tome-clue']);
+        $_SESSION['cryptic-clue'] = !empty($_POST['cryptic-clue']);
 
         // Alter and save symmetry clues
         foreach ($additionalClues as $apc) {
@@ -289,7 +298,9 @@ switch ($action) {
             $apc->save();
         }
         
-        die(json_encode($pc));
+        $out = json_decode(json_encode($pc), true) ?? [];
+        $out['dictionary_additions'] = $dictionary_additions;
+        die(json_encode($out));
     case 'delete':
         populate_from_request(['crossword_id','x','y','orientation']);
         $crossword = Crossword::findFirst(['id','=',$crossword_id]);

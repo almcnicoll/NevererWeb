@@ -59,6 +59,7 @@ function fallbackCopy(text) {
 
 let toastClasses = {
   warning: "bg-warning",
+  success: "bg-success",
   error: "bg-danger",
 };
 

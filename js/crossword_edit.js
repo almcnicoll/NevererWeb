@@ -57,6 +57,7 @@ function serializeForm(selector, stripPrefix = false) {
                                 key = key.slice(stripPrefix.length);
                             }
                         }
+                        if (this.disabled) return; // as a real form submit would
                         // Special handling for checkboxes
                         if (this.type === "checkbox") {
                             if (!this.checked) {
@@ -271,6 +272,17 @@ $(document).ready(
         // Word-list updaters
         $("input#new-clue-answer").on("change", checkForSuggestWordListRefresh);
         $("input#edit-clue-answer").on("change", checkForSuggestWordListRefresh);
+        $("input#new-clue-answer, input#edit-clue-answer").on("input change", function () {
+            checkWordInDictionary(this.id.split("-")[0]);
+        });
+        // Saving the clue implies saving the word (unless it's already there); no word, no clue
+        $("input.save-tome-clue").on("change", function () {
+            const entryBox = $(this).closest("form").find("input.save-tome-entry");
+            if (this.checked && !entryBox.prop("disabled")) entryBox.prop("checked", true);
+        });
+        $("input.save-tome-entry").on("change", function () {
+            if (!this.checked) $(this).closest("form").find("input.save-tome-clue").prop("checked", false);
+        });
         $("#new-clue").on("click", "td.suggested-word-list-item", function () {
             $("#new-clue-answer").val($(this).text());
             $("#new-clue-answer")[0].focus();
@@ -628,6 +640,7 @@ function populateEditForm(data) {
         $("#edit-clue .anagram-search").trigger("change");
     }
     $("#edit-clue input#edit-clue-answer").data("old-answer", c.answer);
+    checkWordInDictionary("edit");
     $("table.word-list tbody td").remove();
     $("#edit-clue-suggested-words-pattern").text(c.answer);
     $("#edit-clue input#edit-clue-clue").val(c.question);
@@ -645,6 +658,41 @@ function populateEditForm(data) {
     new bootstrap.Modal("#edit-clue").toggle();
     $("#edit-clue #edit-clue-answer").focus();
 }
+/**
+ * Disables the "save word" box while the answer is already in the user's default dictionary
+ * @param {string} context "new" or "edit"
+ */
+function checkWordInDictionary(context) {
+    const box = $("#" + context + "-clue-save-tome-entry");
+    const note = box.closest("form").find(".already-in-dictionary");
+    const answer = ($("#" + context + "-clue-answer").val() || "").trim();
+    const show = (found) => {
+        box.prop("disabled", found || !defaultDictionary);
+        note.toggleClass("d-none", !found);
+    };
+    if (!defaultDictionary || answer === "" || answer.includes("?")) return show(false);
+    dictionary.isInTome(defaultDictionary, answer, context, show);
+}
+
+/**
+ * After a clue is created or updated: puts anything it added to the user's dictionary into the local
+ * word cache straight away (no waiting for the next sync), then refreshes the grid
+ * @param {string} data the JSON response from placed_clue create/update
+ */
+function clueSaved(data) {
+    let additions = null;
+    try {
+        additions = JSON.parse(data).dictionary_additions;
+    } catch (e) {}
+    if (additions && (additions.entries.length > 0 || additions.clues.length > 0)) {
+        dictionary.addToLocalDictionary(additions);
+        if (additions.entries.length > 0) {
+            makeToast("Added " + additions.entries.map((e) => e.word).join(", ") + " to your dictionary", "success");
+        }
+    }
+    refreshAll();
+}
+
 /** Triggers the AJAX to create a clue from the new-clue modal */
 function createClue() {
     // Populate vars for validation (don't need them for saving as form is serialized)
@@ -678,7 +726,7 @@ function createClue() {
     // Now fire off the request
     var url = root_path + "/placed_clue/*/create/" + crossword_id + "?domain=ajax";
     var formData = serializeForm("#new-clue form", "new-clue-");
-    makeAjaxCall("post", url, formData, refreshAll, displayAjaxError);
+    makeAjaxCall("post", url, formData, clueSaved, displayAjaxError);
 
     // If all else is fine, hide the modal
     bootstrap.Modal.getInstance(document.getElementById("new-clue")).hide();
@@ -718,7 +766,7 @@ function editClue() {
     // Now fire off the request
     var url = root_path + "/placed_clue/*/update/" + id + "?domain=ajax";
     var formData = serializeForm("#edit-clue form", "edit-clue-");
-    makeAjaxCall("post", url, formData, refreshAll, displayAjaxError);
+    makeAjaxCall("post", url, formData, clueSaved, displayAjaxError);
 
     // If all else is fine, hide the modal
     bootstrap.Modal.getInstance(document.getElementById("edit-clue")).hide();
@@ -1067,6 +1115,7 @@ function gridSquareMenuClickHandler(eventObject) {
             $("#new-clue #new-clue-clue").val("");
             $("#new-clue #new-clue-explanation").val("");
             $("#new-clue #new-clue-answer").trigger("focus").val("");
+            checkWordInDictionary("new");
             break;
         case "menu-grid-square-new-clue-down":
             $("#new-clue input#new-clue-row").val($("#context-menu-menu-grid-square").data("trigger-row"));
@@ -1077,6 +1126,7 @@ function gridSquareMenuClickHandler(eventObject) {
             $("#new-clue #new-clue-clue").val("");
             $("#new-clue #new-clue-explanation").val("");
             $("#new-clue #new-clue-answer").trigger("focus").val("");
+            checkWordInDictionary("new");
             break;
         case "menu-grid-square-edit-clue-across":
             // We need a database call to get PlacedClue from the square and orientation

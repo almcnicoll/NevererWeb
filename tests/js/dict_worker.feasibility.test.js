@@ -38,3 +38,28 @@ test("a superseded request posts nothing; the latest one does", async () => {
     await flush();
     assert.deepEqual(results(posted).map((r) => r.requestId), [2]);
 });
+
+test("a word added to the local dictionary counts in the next run, without a sync", async () => {
+    const { sandbox, posted } = loadWithTomes([1], [[1, 1, "KAPOK"]]);
+    const run = (requestId) => sandbox.self.onmessage({ data: { type: "checkFeasibility", requestId, purpose: "grid", slots: [slot], multiplier: 2 } });
+    run(1);
+    await flushUntil(() => results(posted).length === 1);
+    assert.equal(results(posted)[0].slots[1].count, 1); // the lexicon for length 5 is now cached
+
+    sandbox.self.onmessage({ data: { type: "addToLocalDictionary", entries: [{ id: 99, tome_id: 1, word: "KAYAK", bare_letters: "KAYAK", length: 5 }], clues: [] } });
+    run(2);
+    await flushUntil(() => results(posted).length === 2);
+    assert.equal(results(posted)[1].slots[1].count, 2, "the cached word list was refreshed to include KAYAK");
+});
+
+test("isInTome matches the word as written, case ignored, in that tome only", async () => {
+    const { sandbox, posted } = loadWithTomes([1, 2], []);
+    sandbox.db.entries.rows = [{ id: 1, tome_id: 2, word: "Zork-like", bare_letters: "ZORKLIKE", length: 8 }];
+    const ask = (requestId, tomeId, word) => sandbox.self.onmessage({ data: { type: "isInTome", requestId, tomeId, word } });
+    ask(1, 2, "ZORK-LIKE");
+    ask(2, 1, "ZORK-LIKE");
+    ask(3, 2, "ZORK LIKE");
+    await flushUntil(() => posted.filter((m) => m.type === "isInTomeResult").length === 3);
+    const found = Object.fromEntries(posted.filter((m) => m.type === "isInTomeResult").map((m) => [m.requestId, m.found]));
+    assert.deepEqual(found, { 1: true, 2: false, 3: false });
+});

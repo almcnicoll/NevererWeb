@@ -194,6 +194,12 @@ self.onmessage = function (e) {
         case "checkFeasibility":
             checkFeasibility(msg);
             break;
+        case "addToLocalDictionary":
+            addToLocalDictionary(msg);
+            break;
+        case "isInTome":
+            isInTome(msg).then((found) => self.postMessage({ type: "isInTomeResult", requestId: msg.requestId, found }));
+            break;
         default:
             console.log("Unexpected message " + msg.type + " sent to dict_worker.js");
             break;
@@ -785,6 +791,22 @@ async function getFeasibilityWords(length) {
         feasibilityLexicon.set(length, [...words]);
     }
     return feasibilityLexicon.get(length);
+}
+
+/** Stores rows the server has just added (same shape as a sync), so they count before the next sync */
+async function addToLocalDictionary({ entries = [], clues = [] }) {
+    feasibilityLexicon.clear(); // synchronously, before any later feasibility run can reuse stale word lists
+    if (entries.length > 0) await db.entries.bulkPut(entries);
+    if (clues.length > 0) await db.clues.bulkPut(clues);
+}
+
+/** Whether a word (as written, case ignored) is already in the given tome's local cache */
+async function isInTome({ tomeId, word }) {
+    word = (word || "").toUpperCase();
+    const length = word.replace(/[^A-Z]/g, "").length;
+    if (length === 0) return false;
+    const rows = await db.entries.where("length").equals(length).toArray();
+    return rows.some((r) => Number(r.tome_id) === Number(tomeId) && (r.word || "").toUpperCase() === word);
 }
 
 async function checkFeasibility({ requestId, purpose, slots, multiplier }) {

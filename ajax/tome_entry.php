@@ -140,7 +140,7 @@ END_SQL;
         $tome_entry->modified = date('Y-m-d H:i:s');
         $tome_entry->flagForLetterCountUpdate(); // Shouldn't be needed, as this is default true, but let's play it safe, given the minimal time cost
         $tome_entry->save();
-        return json_encode($tome_entry->expose());
+        die(json_encode($tome_entry->expose()));
     case 'update':
         populate_from_request(['id','word']);
         $word = trim($word);
@@ -160,7 +160,7 @@ END_SQL;
         $tome_entry->modified = date('Y-m-d H:i:s');
         $tome_entry->save();
         $tome_entry = TomeEntry::getById($id); // To retrieve the now-updated values
-        return json_encode($tome_entry->expose());
+        die(json_encode($tome_entry->expose()));
     case 'delete':
         /** @var int $id */
         populate_from_request(['id']);
