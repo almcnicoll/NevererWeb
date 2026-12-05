@@ -3,7 +3,6 @@ use Logging\LoggedError;
 use Dictionaries\Tome;
 use Dictionaries\TomeEntry;
 use Crosswords\Clue;
-use PDO,Exception,DateTime;
 use Basic\db;
 
 function throw_error($errors) {

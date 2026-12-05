@@ -8,7 +8,7 @@ namespace UI {
         public $attributes;
         public $styleAttributes;
 
-        public function __construct($tag, $inner = null, array $attributes = null, array $styles = null)
+        public function __construct($tag, $inner = null, ?array $attributes = null, ?array $styles = null)
         {
             $this->init();
             $this->tagName = $tag;

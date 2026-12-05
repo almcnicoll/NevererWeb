@@ -2,7 +2,6 @@
 use Logging\LoggedError;
 use Dictionaries\Tome;
 use Dictionaries\TomeClue;
-use PDO,Exception,DateTime;
 use Basic\db;
 
 function throw_error($errors) {

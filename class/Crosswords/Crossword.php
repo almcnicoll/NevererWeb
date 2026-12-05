@@ -190,7 +190,7 @@ END_SQL;
                 switch (strtolower($placedClue->orientation)) {
                     case PlacedClue::ACROSS:
                         $y = $placedClue->y;
-                        if (($y<$yMin || $y>$yMax)) { continue; } // This may happen if we're pulling a partial grid
+                        if (($y<$yMin || $y>$yMax)) { continue 2; } // Skip this clue: it may be outside a partial grid
                         for ($ii=0; $ii<$len; $ii++) {
                             $x = $placedClue->x + $ii; if ($x>=$this->cols) {continue;}
                             if (($x<$xMin || $x>$xMax)) { continue; } // This may happen if we're pulling a partial grid
@@ -212,7 +212,7 @@ END_SQL;
                         break;
                     case PlacedClue::DOWN:
                         $x = $placedClue->x;
-                        if (($x<$xMin || $x>$xMax)) { continue; } // This may happen if we're pulling a partial grid
+                        if (($x<$xMin || $x>$xMax)) { continue 2; } // Skip this clue: it may be outside a partial grid
                         for ($ii=0; $ii<$len; $ii++) {
                             $y = $placedClue->y + $ii; if ($y>=$this->rows) {continue;}
                             if (($y<$yMin || $y>$yMax)) { continue; } // This may happen if we're pulling a partial grid

@@ -98,7 +98,7 @@ use Crosswords\PlacedClue;
                         break;
                     default:
                         // Ignore clues with no orientation
-                        continue;
+                        continue 2;
                 }
                 // Retrieve clue and clear the relevant parts
                 $placedClue->clearBetween($startClear,$endClear, true);
