@@ -121,43 +121,107 @@ dictionary.fetchFailure = function (msgId, error) {
  */
 dictionary.populateSuggestedWords = function (matches, totalMatches, destination, format) {
     if (dictionary.suggestionFilter) matches = dictionary.suggestionFilter(matches, destination); // set by crossword_feasibility.js
-    /** @type {string} */
-    var output = "";
     switch (format) {
         case "table-row":
-            if (matches.results.length == 0) {
-                output = "<h5>No matches</h5>";
-            } else {
-                output =
-                    "<tr><td class='suggested-word-list-item'>" +
-                    matches.results.map((o) => o.word).join("</td></tr>\n<tr><td class='suggested-word-list-item'>") +
-                    "</td></tr>";
-            }
             break;
         case "text":
-            output = matches.results.map((o) => o.bare_letters).join("\n");
-            break;
-        case "default":
-            throw new Exception("Invalid format " + format + " specified.");
+            $(destination).html(matches.results.map((o) => o.bare_letters).join("\n"));
+            return;
+        default:
+            throw new Error("Invalid format " + format + " specified.");
     }
-
-    $(destination).html(output); // Works fine if it's plain text too
-    // Set each word <td> to have a matching data-word property
-    $("td.suggested-word-list-item").each(function () {
-        $(this).data("word", $(this).text().toLowerCase()).attr("data-word", $(this).text().toLowerCase());
-    });
+    if (matches.results.length == 0) {
+        delete dictionary.suggestionLists[destination];
+        $(destination).html("<h5>No matches</h5>");
+        return;
+    }
+    // Long lists (a blank 9-letter clue matches ~40,000 words) are rendered a page at a time as you scroll
+    dictionary.suggestionLists[destination] = { results: matches.results, shown: 0, clues: [], decorated: new Set() };
+    $(destination).empty();
+    $(destination)
+        .closest(".word-list-row")
+        .off("scroll.suggestions")
+        .on("scroll.suggestions", () => dictionary.checkSuggestionScroll(destination));
+    dictionary.showMoreSuggestions(destination);
 };
-dictionary.populateSuggestedClues = function (matches) {
-    for (var i in matches) {
-        let result = matches[i];
+
+/** Suggested-word lists by destination: {results, shown, clues, decorated} */
+dictionary.suggestionLists = {};
+
+/** Page size and load-ahead distance (user settings; load-ahead must be inside a page) */
+dictionary.suggestionPaging = function () {
+    const s = typeof userSettings !== "undefined" ? userSettings : {};
+    const pageSize = parseInt(s.suggestions_page_size) || 200;
+    const loadAhead = Math.max(1, Math.min(parseInt(s.suggestions_load_ahead) || 20, pageSize - 1));
+    return { pageSize, loadAhead };
+};
+
+/** Appends the next page of suggested words to the list */
+dictionary.showMoreSuggestions = function (destination) {
+    const list = dictionary.suggestionLists[destination];
+    if (!list) return;
+    const tbody = $(destination);
+    const next = list.results.slice(list.shown, list.shown + dictionary.suggestionPaging().pageSize);
+    tbody.find("tr.suggestions-more").remove();
+    tbody.append(
+        next
+            .map((o) => {
+                const word = String(o.word);
+                return `<tr><td class='suggested-word-list-item' data-word="${word.toLowerCase().replaceAll('"', "&quot;")}">${word}</td></tr>`;
+            })
+            .join("\n"),
+    );
+    list.shown += next.length;
+    if (list.shown < list.results.length) {
+        tbody.append(
+            `<tr class='suggestions-more'><td class='small text-body-secondary'>Showing ${list.shown} of ${list.results.length} - scroll for more</td></tr>`,
+        );
+    }
+    dictionary.decorateSuggestedClues(destination);
+    dictionary.checkSuggestionScroll(destination); // in case the list still doesn't reach the bottom of the box
+};
+
+/** Loads the next page once the row load-ahead from the end scrolls into view */
+dictionary.checkSuggestionScroll = function (destination) {
+    const list = dictionary.suggestionLists[destination];
+    if (!list || list.shown >= list.results.length) return;
+    const scroller = $(destination).closest(".word-list-row")[0];
+    if (!scroller || scroller.clientHeight === 0) return; // hidden (e.g. closed modal): nothing is "in view"
+    const trigger = $(destination).children("tr").not(".suggestions-more").get(list.shown - dictionary.suggestionPaging().loadAhead);
+    if (trigger && trigger.getBoundingClientRect().top <= scroller.getBoundingClientRect().bottom) {
+        dictionary.showMoreSuggestions(destination);
+    }
+};
+
+/**
+ * Marks suggested words that have saved clues
+ * @param {Array<{word:string, question:string}>} matches the saved clues for words in the list
+ * @param {string} destination the list they belong to
+ */
+dictionary.populateSuggestedClues = function (matches, destination) {
+    const list = dictionary.suggestionLists[destination];
+    if (!list) return;
+    list.clues = matches;
+    dictionary.decorateSuggestedClues(destination);
+};
+
+/** Adds saved-clue icons to rendered rows (rows rendered later are done as they appear) */
+dictionary.decorateSuggestedClues = function (destination) {
+    const list = dictionary.suggestionLists[destination];
+    if (!list) return;
+    list.clues.forEach((result, i) => {
+        if (list.decorated.has(i)) return;
+        const word = String(result.word).toLowerCase().replace(/["\\]/g, "\\$&");
+        const td = $(destination).find(`td.suggested-word-list-item[data-word="${word}"]`);
+        if (td.length === 0) return; // not rendered yet
+        list.decorated.add(i);
         // TODO - LOW make this better: add support for explanations as well as clues?
         let safeClue = result.question.replaceAll('"', "'");
-        $(`td.suggested-word-list-item[data-word=${result.word}]`)
-            .addClass("has-tome-clue")
+        td.addClass("has-tome-clue")
             .addClass("d-flex")
             .addClass("justify-content-between")
             .append(`<i class='bi bi-question-square-fill tome-clue' role='button' title="${safeClue}"></i>`);
-    }
+    });
 };
 
 /**
@@ -243,7 +307,7 @@ dictionary.worker.onmessage = function (e) {
             break;
         case "tomeClueResults":
             if (dictionary.isStaleLookup(msg)) break;
-            dictionary.populateSuggestedClues(msg.results);
+            dictionary.populateSuggestedClues(msg.results, msg.destination);
             break;
         case "syncIncompleteEntries":
             // Update the UI

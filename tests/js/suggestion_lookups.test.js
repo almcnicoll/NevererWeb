@@ -45,3 +45,13 @@ test("the page ignores results from an older lookup for the same list", () => {
     assert.equal(d.isStaleLookup({ destination: "#new-clue-suggested-words-tbody", lookupId: 3 }), false);
     assert.equal(d.isStaleLookup({ destination: "#anything" }), false, "untagged (server) results are never dropped");
 });
+
+test("paging uses the user's settings, keeping load-ahead inside a page", () => {
+    const { sandbox } = loadMasterScript();
+    const d = sandbox.dictionary;
+    assert.deepEqual({ ...d.suggestionPaging() }, { pageSize: 200, loadAhead: 20 }, "defaults when no settings are on the page");
+    sandbox.userSettings = { suggestions_page_size: 50, suggestions_load_ahead: 10 };
+    assert.deepEqual({ ...d.suggestionPaging() }, { pageSize: 50, loadAhead: 10 });
+    sandbox.userSettings = { suggestions_page_size: 30, suggestions_load_ahead: 500 };
+    assert.equal(d.suggestionPaging().loadAhead, 29);
+});

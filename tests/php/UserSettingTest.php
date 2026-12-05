@@ -41,6 +41,13 @@ TestRunner::suite('UserSetting', function () {
             assertEqual(false, UserSetting::parse('feasibility_enabled', false));
         });
 
+        TestRunner::test('whole-number settings reject fractions and out-of-range values', function () use ($user) {
+            assertEqual(150, UserSetting::setFor($user->id, 'suggestions_page_size', '150'));
+            assertEqual(150, UserSetting::getAllFor($user->id)['suggestions_page_size']);
+            assertThrows(fn() => UserSetting::parse('suggestions_page_size', '150.5'), 'whole number');
+            assertThrows(fn() => UserSetting::parse('suggestions_load_ahead', '0'), 'between');
+        });
+
         TestRunner::test('unknown names and invalid values are rejected', function () use ($user) {
             assertThrows(fn() => UserSetting::setFor($user->id, 'is_admin', '1'), 'Unknown setting');
             assertThrows(fn() => UserSetting::setFor($user->id, 'feasibility_enabled', 'maybe'), 'true or false');

@@ -19,6 +19,8 @@ namespace Security {
             'feasibility_enabled' => ['type' => 'bool', 'default' => true],
             'feasibility_limit_suggestions' => ['type' => 'bool', 'default' => false],
             'feasibility_borderline_multiplier' => ['type' => 'float', 'default' => 2.0, 'min' => 0.5, 'max' => 10],
+            'suggestions_page_size' => ['type' => 'int', 'default' => 200, 'min' => 20, 'max' => 5000],
+            'suggestions_load_ahead' => ['type' => 'int', 'default' => 20, 'min' => 1, 'max' => 500],
         ];
 
         /** @return array every defined setting for the user (name => typed value), defaults filled in */
@@ -55,9 +57,13 @@ namespace Security {
                     $value = is_bool($raw) ? $raw : filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
                     if ($value === null) { throw new InvalidArgumentException("{$name} must be true or false"); }
                     return $value;
+                case 'int':
                 case 'float':
                     if (!is_numeric($raw)) { throw new InvalidArgumentException("{$name} must be a number"); }
-                    $value = (float)$raw;
+                    if ($def['type'] == 'int' && filter_var($raw, FILTER_VALIDATE_INT) === false) {
+                        throw new InvalidArgumentException("{$name} must be a whole number");
+                    }
+                    $value = $def['type'] == 'int' ? (int)$raw : (float)$raw;
                     if ($value < $def['min'] || $value > $def['max']) {
                         throw new InvalidArgumentException("{$name} must be between {$def['min']} and {$def['max']}");
                     }

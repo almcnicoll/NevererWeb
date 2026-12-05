@@ -66,10 +66,16 @@ if ($fatal_error) {
         }
         
         if ($_REQUEST['action'] == 'settingssubmitted') {
+            $submitted = [
+                'feasibility_enabled' => isset($_REQUEST['feasibility_enabled']),
+                'feasibility_borderline_multiplier' => $_REQUEST['feasibility_borderline_multiplier'] ?? '',
+                'suggestions_page_size' => $_REQUEST['suggestions_page_size'] ?? '',
+                'suggestions_load_ahead' => $_REQUEST['suggestions_load_ahead'] ?? '',
+            ];
             try {
-                // Multiplier first: it's the one that can be invalid, and then nothing is saved
-                UserSetting::setFor($user->id, 'feasibility_borderline_multiplier', $_REQUEST['feasibility_borderline_multiplier'] ?? '');
-                UserSetting::setFor($user->id, 'feasibility_enabled', isset($_REQUEST['feasibility_enabled']));
+                // Validate everything first, so one bad value means nothing is saved
+                foreach ($submitted as $name => $raw) { UserSetting::parse($name, $raw); }
+                foreach ($submitted as $name => $raw) { UserSetting::setFor($user->id, $name, $raw); }
                 $info_messages[] = "Your settings were saved.";
             } catch (InvalidArgumentException $ex) {
                 $error_messages[] = "Settings not saved: ".htmlspecialchars($ex->getMessage());
@@ -150,6 +156,17 @@ if ($fatal_error) {
                     value="<?= $settings['feasibility_borderline_multiplier'] ?>" aria-describedby="feasibilityMultiplierHelp">
                 <div id="feasibilityMultiplierHelp" class="form-text">A clue is amber when it has fewer possible answers than this number times its still-blank crossing squares.</div>
             </div>
+            <?php foreach ([
+                'suggestions_page_size' => ['Suggested words shown at a time', 'How many suggested words to show at first, and to add each time you scroll near the end of the list.'],
+                'suggestions_load_ahead' => ['Load more when this close to the end', 'How many words from the end of the list you can scroll before the next batch loads.'],
+            ] as $name => [$label, $help]): $def = UserSetting::DEFINITIONS[$name]; ?>
+            <div class="mb-3">
+                <label for="<?= $name ?>" class="form-label"><?= $label ?></label>
+                <input type="number" class="form-control" style="max-width: 10em;" id="<?= $name ?>" name="<?= $name ?>"
+                    min="<?= $def['min'] ?>" max="<?= $def['max'] ?>" step="1" value="<?= $settings[$name] ?>" aria-describedby="<?= $name ?>Help">
+                <div id="<?= $name ?>Help" class="form-text"><?= $help ?></div>
+            </div>
+            <?php endforeach; ?>
             <input type="hidden" name="action" value="settingssubmitted">
             <button type="submit" class="btn btn-primary">Save settings</button>
         </form>

@@ -619,8 +619,14 @@ function populateEditForm(data) {
     $("#edit-clue input#edit-clue-col").val(pc.x);
     $("#edit-clue select#edit-clue-orientation").val(pc.orientation);
     $("#edit-clue input#edit-clue-answer").val(c.answer.toUpperCase());
-    $("#edit-clue .anagram-search").val(c.answer.toUpperCase());
-    $("#edit-clue .anagram-search").trigger("change");
+    // Only pre-fill the anagram finder from a complete answer: it ignores '?', so a partial one is wasted work
+    if (c.answer.includes("?")) {
+        $("#edit-clue .anagram-search").val("");
+        $("#edit-clue .anagram-results-tbody").empty();
+    } else {
+        $("#edit-clue .anagram-search").val(c.answer.toUpperCase());
+        $("#edit-clue .anagram-search").trigger("change");
+    }
     $("#edit-clue input#edit-clue-answer").data("old-answer", c.answer);
     $("table.word-list tbody td").remove();
     $("#edit-clue-suggested-words-pattern").text(c.answer);
@@ -846,9 +852,10 @@ function checkForSuggestWordListRefresh(e) {
             var parts = id.split("-");
             var context = parts[0];
             refreshSuggestedWordList(context);
-            // Also update anagram field as long as it's visible and equal to old answer
+            // Also update anagram field as long as it's visible and equal to old answer, and the new answer is complete
             var anagramField = $(this).closest("div.modal").find(".anagram-search");
             if (
+                !newVal.includes("?") &&
                 anagramField.length > 0 &&
                 anagramField.is(":visible") &&
                 (anagramField.val() == oldVal || anagramField.val() == "" || anagramField.val() == null)

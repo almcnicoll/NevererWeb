@@ -150,6 +150,8 @@ URLs are parsed by `index.php` using `.htaccess` rewriting into `?params=...`:
 - Nothing runs until the dictionary sync completes, because a partial word list gives false "impossible" flags
 - User settings live in `user_settings` (v41). To add a setting, add it to `Security\UserSetting::DEFINITIONS`; no migration is needed. The old `GridSquare::FLAG_FEWMATCHES`/`FLAG_NOMATCHES` stubs were removed in favour of this
 - Full-fill search (proving a grid *can* be completed) is parked as GitHub issue #34; read its note before starting it
+- Suggested-word lists (`dictionary.populateSuggestedWords`) render a page at a time as you scroll. Page size and load-ahead distance are the `suggestions_page_size` / `suggestions_load_ahead` user settings. Each pattern lookup carries a `lookupId`, and results that aren't the newest for their list are dropped
+- The anagram finder is only pre-filled from a complete answer (no `?`). Running it only when its panel is opened was considered and parked: the owner prefers results to be ready and waiting
 
 ---
 
