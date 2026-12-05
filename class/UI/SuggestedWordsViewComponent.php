@@ -12,6 +12,11 @@ namespace UI {
         function getHTML() : string {
             return <<<END_HTML
                 <div class="container">
+                    <div class="form-check form-switch feasibility-only d-none">
+                        <input class="form-check-input limit-suggestions-toggle" type="checkbox" role="switch" id="{$this->prefix}-limit-suggestions">
+                        <label class="form-check-label" for="{$this->prefix}-limit-suggestions">Only words that fit the crossing clues</label>
+                    </div>
+                    <div class="small text-body-secondary" id="{$this->prefix}-limit-suggestions-note"></div>
                     <div class="row word-list-row">
                         <table class="table table-hover word-list">
                             <thead>

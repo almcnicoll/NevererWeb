@@ -1,5 +1,5 @@
 <?php
-    use Security\User;
+    use Security\User, Security\UserSetting;
     use Crosswords\Crossword;
 ?>
 
@@ -65,6 +65,17 @@ if ($fatal_error) {
             }
         }
         
+        if ($_REQUEST['action'] == 'settingssubmitted') {
+            try {
+                // Multiplier first: it's the one that can be invalid, and then nothing is saved
+                UserSetting::setFor($user->id, 'feasibility_borderline_multiplier', $_REQUEST['feasibility_borderline_multiplier'] ?? '');
+                UserSetting::setFor($user->id, 'feasibility_enabled', isset($_REQUEST['feasibility_enabled']));
+                $info_messages[] = "Your settings were saved.";
+            } catch (InvalidArgumentException $ex) {
+                $error_messages[] = "Settings not saved: ".htmlspecialchars($ex->getMessage());
+            }
+        }
+
         if ($_REQUEST['action'] == 'accountdeleted') {
             if (empty($_REQUEST['deleteAccountAreYouSure'])) {
                 $error_messages[] = "You must confirm deletion.";
@@ -95,7 +106,6 @@ if ($fatal_error) {
             echo "\t<div class='row'>\n";
             echo "\t\t<div class='span12 alert alert-info'>{$info_message}</div>\n";
             echo "\t</div>\n";
-            die();
         }
     }
 ?>
@@ -119,6 +129,29 @@ if ($fatal_error) {
                     <button type="submit" class="btn btn-primary">Save</button>
                 </div>
             </div>
+        </form>
+    </div>
+</div>
+<!-- SETTINGS -->
+<?php $settings = UserSetting::getAllFor($user->id); ?>
+<div class='card'>
+    <div class='card-body'>
+        <h3 class='card-title'>Settings</h3>
+        <form method='POST'>
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="feasibility_enabled" name="feasibility_enabled" <?= $settings['feasibility_enabled'] ? 'checked' : '' ?> aria-describedby="feasibilityEnabledHelp">
+                <label class="form-check-label" for="feasibility_enabled">Highlight clues that can't be filled</label>
+                <div id="feasibilityEnabledHelp" class="form-text">In the crossword editor, outlines clues no dictionary word fits (red), clues with very few options left (amber), and complete answers that aren't in your dictionaries (blue). Also available as a button in the editor.</div>
+            </div>
+            <div class="mb-3">
+                <label for="feasibility_borderline_multiplier" class="form-label">"Very few options" threshold</label>
+                <input type="number" class="form-control" style="max-width: 10em;" id="feasibility_borderline_multiplier" name="feasibility_borderline_multiplier"
+                    min="<?= UserSetting::DEFINITIONS['feasibility_borderline_multiplier']['min'] ?>" max="<?= UserSetting::DEFINITIONS['feasibility_borderline_multiplier']['max'] ?>" step="0.5"
+                    value="<?= $settings['feasibility_borderline_multiplier'] ?>" aria-describedby="feasibilityMultiplierHelp">
+                <div id="feasibilityMultiplierHelp" class="form-text">A clue is amber when it has fewer possible answers than this number times its still-blank crossing squares.</div>
+            </div>
+            <input type="hidden" name="action" value="settingssubmitted">
+            <button type="submit" class="btn btn-primary">Save settings</button>
         </form>
     </div>
 </div>

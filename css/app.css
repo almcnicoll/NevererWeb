@@ -190,11 +190,27 @@ div.clue-number {
     font-size: 50%;
     position: absolute;
 }
-td.few-matches {
-    background-color: rgba(255, 200, 0, 0.5);
+/* Grid feasibility: outline the outer edges of flagged clues (js/crossword_feasibility.js sets --edge-*) */
+:root {
+    --feasibility-impossible: #dc3545;
+    --feasibility-borderline-impossible: #fd7e14;
+    --feasibility-not-in-dictionary: #0d6efd;
 }
-td.no-matches {
-    background-color: rgba(255, 0, 0, 0.5);
+td.crossword-grid-square {
+    box-shadow:
+        inset 0 3px 0 var(--edge-top, transparent),
+        inset -3px 0 0 var(--edge-right, transparent),
+        inset 0 -3px 0 var(--edge-bottom, transparent),
+        inset 3px 0 0 var(--edge-left, transparent);
+}
+#clue-list tr.clue-row.impossible > td:first-child {
+    box-shadow: inset 4px 0 0 var(--feasibility-impossible);
+}
+#clue-list tr.clue-row.borderline-impossible > td:first-child {
+    box-shadow: inset 4px 0 0 var(--feasibility-borderline-impossible);
+}
+#clue-list tr.clue-row.not-in-dictionary > td:first-child {
+    box-shadow: inset 4px 0 0 var(--feasibility-not-in-dictionary);
 }
 td.conflict .letter-holder {
     color: #ff0000;

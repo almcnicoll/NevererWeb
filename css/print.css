@@ -19,6 +19,10 @@ td {
 .crossword-grid-square .letter-holder {
   visibility: hidden;
 }
+td.crossword-grid-square,
+#clue-list tr.clue-row > td {
+  box-shadow: none !important; /* no feasibility markers on paper */
+}
 button,
 button.btn,
 a.btn {

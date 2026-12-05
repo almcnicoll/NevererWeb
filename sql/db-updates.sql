@@ -512,3 +512,17 @@ INSERT INTO `templates` (`user_id`,`name`,`rows`,`cols`,`rotational_symmetry_ord
    .......#.......
 */
   (NULL,'Pinwheel 15x15 (4-fold)',15,15,4,'[[0,0,"across",7],[8,0,"across",7],[0,2,"across",5],[6,2,"across",9],[0,4,"across",9],[10,4,"across",5],[0,6,"across",5],[6,6,"across",9],[0,8,"across",9],[10,8,"across",5],[0,10,"across",5],[6,10,"across",9],[0,12,"across",9],[10,12,"across",5],[0,14,"across",7],[8,14,"across",7],[0,0,"down",7],[0,8,"down",7],[2,0,"down",9],[2,10,"down",5],[4,0,"down",5],[4,6,"down",9],[6,0,"down",9],[6,10,"down",5],[8,0,"down",5],[8,6,"down",9],[10,0,"down",9],[10,10,"down",5],[12,0,"down",5],[12,6,"down",9],[14,0,"down",7],[14,8,"down",7]]',NOW(),NOW());
+
+/* UPDATE */
+/* VERSION 41 */
+CREATE TABLE `user_settings` (
+  `id` INT(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` INT(10) UNSIGNED NOT NULL,
+  `name` VARCHAR(64) NOT NULL,
+  `value` VARCHAR(255) NOT NULL,
+  `created` DATETIME DEFAULT NULL,
+  `modified` DATETIME DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `by_user_name` (`user_id`,`name`),
+  CONSTRAINT `FK_USER_SETTING_USER_ID` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=INNODB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

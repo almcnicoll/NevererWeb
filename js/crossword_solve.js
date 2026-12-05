@@ -8,8 +8,6 @@ var ajaxErrorsCount = 0;
 
 // Constants
 const FLAG_CONFLICT = 1;
-const FLAG_FEWMATCHES = 2;
-const FLAG_NOMATCHES = 4;
 
 //#region Dexie.js
 // Define the database
@@ -233,16 +231,6 @@ function updateGridSquares(json) {
         sq.addClass("conflict");
       } else {
         sq.removeClass("conflict");
-      }
-      if (square.flags & FLAG_FEWMATCHES) {
-        sq.addClass("few-matches");
-      } else {
-        sq.removeClass("few-matches");
-      }
-      if (square.flags & FLAG_NOMATCHES) {
-        sq.addClass("no-matches");
-      } else {
-        sq.removeClass("no-matches");
       }
       // NB for the data() calls below, we want to set attr() too, so that we can use jQuery attribute selectors later
       sq.data("placed-clue-ids", square.placed_clue_ids.join(",")).attr(

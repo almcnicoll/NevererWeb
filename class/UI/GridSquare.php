@@ -7,8 +7,6 @@ namespace UI {
     class GridSquare extends BaseClass {
 
         public const FLAG_CONFLICT = 1;
-        public const FLAG_FEWMATCHES = 2;    
-        public const FLAG_NOMATCHES = 4;
 
         public const INTERSECTS_NONE = 0;
         public const INTERSECTS_ACROSS = 1;

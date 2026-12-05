@@ -3,6 +3,7 @@
 // #region SETUP
 // Load Dexie.js for IndexedDB management
 importScripts("https://cdn.jsdelivr.net/npm/dexie@3/dist/dexie.min.js");
+importScripts("feasibility.js"); // propagate() - grid feasibility engine
 // Global flag for library loading (may be used for dynamic class loading in future)
 self.librariesLoaded = false;
 
@@ -183,6 +184,9 @@ self.onmessage = function (e) {
             ({ sourceWord, excludeWords } = msg);
             getAnagrams(sourceWord, excludeWords);
             break;
+        case "checkFeasibility":
+            checkFeasibility(msg);
+            break;
         default:
             console.log("Unexpected message " + msg.type + " sent to dict_worker.js");
             break;
@@ -216,6 +220,7 @@ async function parseTomeList(success, payload) {
     if (!Array.isArray(serverTomes)) return;
 
     serverTomeIds = new Set(serverTomes.map((t) => t.id));
+    feasibilityLexicon.clear(); // enabled tomes may have changed
     localTomes = await db.tomes.toArray();
     localTomeIds = new Set(localTomes.map((t) => t.id));
 
@@ -330,6 +335,7 @@ function doSyncEntries() {
                         last_offset: nextOffset,
                     });
                     // Tell the main thread that our sync is complete
+                    feasibilityLexicon.clear();
                     var msgId = generateId();
                     self.postMessage({ type: "syncCompleteEntries", msgId });
                 } else {
@@ -516,7 +522,7 @@ async function getAllMatchingEntriesByPattern(pattern, length, offset = 0, limit
     const filteredByIndex = await db.entries.where("[length+bare_letters]").between(lowerBound, upperBound).toArray();
 
     // Check for "no fixed letters" option
-    const noLettersSpecified = pattern == new String("").repeat(length);
+    const noLettersSpecified = pattern == "?".repeat(length);
 
     // Now generate a regular expression and filter using RegExp in memory
     const rePattern = getRegexFromPattern(pattern, true);
@@ -758,5 +764,36 @@ async function getAnagrams(sourceWord, excludeWords = []) {
     });
 
     return;
+}
+// #endregion
+
+// #region FEASIBILITY
+/** Distinct upper-case words from the user's enabled tomes, keyed by length; cleared when a sync completes */
+const feasibilityLexicon = new Map();
+/** Latest request id per purpose ("grid" / "suggestions"), so superseded runs are dropped */
+const latestFeasibilityRequest = {};
+
+async function getFeasibilityWords(length) {
+    if (!feasibilityLexicon.has(length)) {
+        // Only the tomes this user has enabled: the local cache is per browser, not per login
+        const enabled = new Set([...serverTomeIds].map(Number));
+        const rows = await db.entries.where("length").equals(length).toArray();
+        const words = new Set();
+        for (const r of rows) {
+            if (enabled.has(Number(r.tome_id)) && r.bare_letters) words.add(r.bare_letters.toUpperCase());
+        }
+        feasibilityLexicon.set(length, [...words]);
+    }
+    return feasibilityLexicon.get(length);
+}
+
+async function checkFeasibility({ requestId, purpose, slots, multiplier }) {
+    latestFeasibilityRequest[purpose] = requestId;
+    const lexicon = new Map();
+    for (const length of new Set(slots.map((s) => s.squares.length))) {
+        lexicon.set(length, await getFeasibilityWords(length));
+    }
+    if (latestFeasibilityRequest[purpose] !== requestId) return; // superseded while loading words
+    self.postMessage({ type: "feasibilityResults", requestId, purpose, ...propagate(slots, lexicon, multiplier) });
 }
 // #endregion

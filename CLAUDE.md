@@ -42,6 +42,7 @@
 │   ├── tome_clue.php
 │   ├── tome_entry.php
 │   ├── template.php       # Create (save a crossword's grid as a template) / delete grid templates
+│   ├── user.php           # Save a user setting (whitelisted via Security\UserSetting::DEFINITIONS)
 │   └── tome.php
 ├── class/                 # PHP classes (namespaced)
 │   ├── Basic/
@@ -61,6 +62,7 @@
 │   │   └── TomeClue.php       # A saved clue in a Tome (word + question + explanation)
 │   ├── Security/
 │   │   ├── User.php
+│   │   ├── UserSetting.php    # Key-value per-user settings; DEFINITIONS = name => type/default/range
 │   │   ├── Config.php
 │   │   └── PageInfo.php
 │   ├── UI/                    # Bootstrap UI component builders (forms, modals, etc.)
@@ -78,10 +80,12 @@
 │   ├── app.js
 │   ├── crossword_edit.js   # Main editor JS; populateEditForm(), createClue(), updateClue()
 │   ├── crossword_solve.js  # Solver JS; populateEditForm() (different version, no symmetry warning)
+│   ├── feasibility.js      # Pure AC-3 engine: propagate(), filterByCrossings() (worker + node tests)
+│   ├── crossword_feasibility.js # Editor side: builds slots, draws red/amber/blue clue outlines, suggestion filter
 │   └── ...
 ├── sql/
 │   ├── create-tables.sql
-│   └── db-updates.sql      # Versioned migration script (currently at version 40)
+│   └── db-updates.sql      # Versioned migration script (currently at version 41)
 └── inc/                    # Shared PHP includes (header, footer, login checks)
 ```
 
@@ -125,9 +129,9 @@ URLs are parsed by `index.php` using `.htaccess` rewriting into `?params=...`:
 ## Database
 
 - MySQL; accessed via PDO in `Basic\db`
-- Key tables: `crosswords`, `placedclues`, `clues`, `templates`, `tomes`, `tome_entries`, `tome_clues`, `users`, `subscriptions`, `faqs`
+- Key tables: `crosswords`, `placedclues`, `clues`, `templates`, `user_settings`, `tomes`, `tome_entries`, `tome_clues`, `users`, `subscriptions`, `faqs`
 - `tome_clues` has unique index `by_entry` on `(tome_id, cryptic, question)` (originally `tomeentry_id`, renamed in v36)
-- Migration script: `sql/db-updates.sql` — versioned with `/* VERSION N */` comments; currently at v40
+- Migration script: `sql/db-updates.sql` — versioned with `/* VERSION N */` comments; currently at v41
 
 ---
 
@@ -136,6 +140,16 @@ URLs are parsed by `index.php` using `.htaccess` rewriting into `?params=...`:
 - `templates` table (v40): `user_id` NULL = built-in (seeded in v40, visible to all); otherwise private to that user. The grid is stored as `clues`, a JSON list of `[x, y, 'across'|'down', length]` — no letters
 - "Save as template" (button on `crossword_edit.php`) → `ajax/template.php` `create` → `Template::fromCrossword()`. Create-from-template is `/crossword/create?template=ID` → `Template::createCrossword()` (blank `?` clues, all in one transaction)
 - "Your crosswords" count = `Template::countUserCrosswordsByChecksum()`: one query over the user's crosswords, fingerprinting each by `Template::checksum()` (rows, cols and every clue's x/y/orientation/length — **not** symmetry). So crosswords with an identical clue pattern count whether or not they came from the template. Checksums are computed on the fly, never stored, so there is nothing to keep in sync when clues change
+
+---
+
+## Grid Feasibility
+
+- Spec: `docs/specs/grid-feasibility.md`. Editor-only (never on the solve page). Runs entirely client-side in `dict_worker.js` (`checkFeasibility` message) using AC-3 constraint propagation over the user's **enabled** tomes (`serverTomeIds`): the IndexedDB cache is per browser, not per login, so always filter by tome id
+- Markers are clue outlines drawn with inset `box-shadow` via per-square `--edge-*` CSS variables (not borders, not backgrounds), so they never clash with `ui-select` or `conflict` styling. Precedence on shared edges: red (`impossible`) > amber (`borderline-impossible`) > blue (`not-in-dictionary`)
+- Nothing runs until the dictionary sync completes, because a partial word list gives false "impossible" flags
+- User settings live in `user_settings` (v41). To add a setting, add it to `Security\UserSetting::DEFINITIONS`; no migration is needed. The old `GridSquare::FLAG_FEWMATCHES`/`FLAG_NOMATCHES` stubs were removed in favour of this
+- Full-fill search (proving a grid *can* be completed) is parked as GitHub issue #34; read its note before starting it
 
 ---
 

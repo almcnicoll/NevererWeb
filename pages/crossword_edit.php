@@ -3,6 +3,7 @@
     use UI\BootstrapAccordion, UI\BootstrapAccordionElement;
     use UI\SuggestedWordsViewComponent, UI\AnagramFinderViewComponent;
     use UI\DataTransfer;
+    use Security\UserSetting;
     
     $fatal_error = false;
 
@@ -149,6 +150,7 @@
         'root_path' => $config['root_path'],
         'crossword_id' => $crossword->id,
         'currentUser' => $user->id,
+        'userSettings' => UserSetting::getAllFor($user->id),
     ]);
 ?>
 <!-- Dictionary mgmt -->
@@ -156,6 +158,8 @@
 <script type="text/javascript" src='~ROOT~/js/class/Tome.js'></script>
 <script type="text/javascript" src='~ROOT~/js/class/TomeEntry.js'></script>
 <script type="text/javascript" src='~ROOT~/js/dict_master.js'></script>
+<script type="text/javascript" src='~ROOT~/js/feasibility.js'></script>
+<script type="text/javascript" src='~ROOT~/js/crossword_feasibility.js'></script>
 
 <!-- Ajax cue -->
 <div id="ajaxCue">
@@ -165,6 +169,9 @@
 <div class="btn-group" style="float:right;">
     <button type="button" id="print__Trigger" class="btn btn-success"><span class="bi bi-printer-fill"
             aria-hidden="true"></span></button>
+    <button type="button" id="feasibility-toggle" class="btn btn-secondary" aria-pressed="false"
+        title="Highlight clues that can't be filled"><span class="bi bi-shield-exclamation" aria-hidden="true"></span><span
+            class="visually-hidden">Highlight clues that can't be filled</span></button>
     <?= $modal_save_template->getTriggerHtml(); ?>
     <?= $modal_edit_settings->getTriggerHtml(); ?>
 </div>

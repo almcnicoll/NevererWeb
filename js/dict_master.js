@@ -116,6 +116,7 @@ dictionary.fetchFailure = function (msgId, error) {
  * @param {string} format the format in which to put the results (currently table-row|text)
  */
 dictionary.populateSuggestedWords = function (matches, totalMatches, destination, format) {
+    if (dictionary.suggestionFilter) matches = dictionary.suggestionFilter(matches, destination); // set by crossword_feasibility.js
     /** @type {string} */
     var output = "";
     switch (format) {
@@ -252,6 +253,7 @@ dictionary.worker.onmessage = function (e) {
             // Update the UI
             $("#status-bar").html("Dictionary-entry sync complete");
             dictionary.entries_sync_complete = true;
+            dictionary.onEntriesSynced?.();
             // Now trigger the clue sync process
             dictionary.worker.postMessage({
                 type: "continueSyncClues",
@@ -278,6 +280,9 @@ dictionary.worker.onmessage = function (e) {
             break;
         case "anagramResults":
             dictionary.showAnagrams(msg.results);
+            break;
+        case "feasibilityResults":
+            dictionary.onFeasibilityResults?.(msg);
             break;
         default:
             console.log("Unexpected message " + msg.type + " sent to dict_master.js");

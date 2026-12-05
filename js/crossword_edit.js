@@ -9,8 +9,6 @@ var clueZoomLevel = 100;
 
 // Constants
 const FLAG_CONFLICT = 1;
-const FLAG_FEWMATCHES = 2;
-const FLAG_NOMATCHES = 4;
 
 //#region Utility methods
 /**
@@ -339,16 +337,6 @@ function updateGridSquares(json) {
             } else {
                 sq.removeClass("conflict");
             }
-            if (square.flags & FLAG_FEWMATCHES) {
-                sq.addClass("few-matches");
-            } else {
-                sq.removeClass("few-matches");
-            }
-            if (square.flags & FLAG_NOMATCHES) {
-                sq.addClass("no-matches");
-            } else {
-                sq.removeClass("no-matches");
-            }
             // NB for the data() calls below, we want to set attr() too, so that we can use jQuery attribute selectors later
             sq.data("placed-clue-ids", square.placed_clue_ids.join(",")).attr(
                 "data-placed-clue-ids",
@@ -370,6 +358,7 @@ function updateGridSquares(json) {
     if (selectedClue != 0) {
         selectClue(selectedClue);
     }
+    feasibility.schedule();
 }
 /**
  * Updates the clue list with the specified clues
@@ -465,6 +454,8 @@ function updateClueList(json, removeMissing = true) {
             $("#" + unusedIds[i]).remove();
         }
     }
+    feasibility.rememberClues(allClues, removeMissing);
+    feasibility.schedule();
 }
 /**
  * Updates the specified clues in the list, without altering any others
@@ -621,6 +612,7 @@ function populateEditForm(data) {
     $("#edit-clue-suggested-words-pattern").text(c.answer);
     $("#edit-clue input#edit-clue-clue").val(c.question);
     $("#edit-clue input#edit-clue-explanation").val(c.explanation);
+    feasibility.requestSuggestions(pc.id);
     refreshSuggestedWordList("edit");
     // Symmetry clues message
     if (symClueTexts.length == 0) {
