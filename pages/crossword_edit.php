@@ -178,7 +178,7 @@
 <div class="btn-group" style="float:right;">
     <button type="button" id="print__Trigger" class="btn btn-success"><span class="bi bi-printer-fill"
             aria-hidden="true"></span></button>
-    <button type="button" id="feasibility-toggle" class="btn btn-secondary" aria-pressed="false"
+    <button type="button" id="feasibility-toggle" class="btn btn-outline-warning" aria-pressed="false"
         title="Highlight clues that can't be filled"><span class="bi bi-shield-exclamation" aria-hidden="true"></span><span
             class="visually-hidden">Highlight clues that can't be filled</span></button>
     <?= $modal_save_template->getTriggerHtml(); ?>

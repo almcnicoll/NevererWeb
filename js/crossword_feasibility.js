@@ -201,10 +201,10 @@ feasibility.saveSetting = function (name, value) {
 /** Reflects the settings in the toolbar button and the suggestions switches */
 feasibility.syncControls = function () {
     const on = feasibility.enabled();
-    // Filled vs outline (and a different icon), not just .active, which is a barely-darker grey on btn-secondary
+    // On: solid blue. Off: amber on white (an outline, so the two states differ by more than a shade)
     $("#feasibility-toggle")
-        .toggleClass("btn-secondary", on)
-        .toggleClass("btn-outline-secondary", !on)
+        .toggleClass("btn-primary", on)
+        .toggleClass("btn-outline-warning", !on)
         .attr("aria-pressed", on ? "true" : "false")
         .attr("title", on ? "Highlighting clues that can't be filled (click to turn off)" : "Highlight clues that can't be filled (off)")
         .find(".bi")
